@@ -38,26 +38,51 @@ def ensure_output_dir(path: str) -> None:
     os.makedirs(path, exist_ok=True)
 
 
+# ==========================================================
+# Visualization 1
+# Weather Heatmap
+#
+# Mục đích:
+# - Phân tích sự thay đổi nhiệt độ trung bình theo tháng
+# - So sánh nhiệt độ giữa các thành phố
+#
+# Các chiều dữ liệu:
+# - City (không gian)
+# - Month (thời gian)
+# - Avg Temperature (giá trị)
+#
+# Kỹ thuật:
+# - GroupBy
+# - Pivot Table
+# - Heatmap
+# ==========================================================
 def plot_weather_heatmap(df: pd.DataFrame, outdir: str) -> str:
 
+    # Tính nhiệt độ trung bình theo từng thành phố và tháng
     avg_temp = (
         df.groupby(["city", "month"])["avg_temp"]
         .mean()
         .reset_index()
     )
 
+    # Chuyển dữ liệu thành ma trận:
+    # Hàng = city
+    # Cột = month
+    # Giá trị = avg_temp
     heatmap_data = avg_temp.pivot(
         index="city",
         columns="month",
         values="avg_temp"
     )
 
+    # Sắp xếp tháng theo thứ tự tăng dần
     heatmap_data = heatmap_data.reindex(
         columns=sorted(heatmap_data.columns)
     )
 
     plt.figure(figsize=(10, 4))
 
+    # Vẽ heatmap nhiệt độ trung bình
     sns.heatmap(
         heatmap_data,
         cmap="coolwarm",
@@ -84,10 +109,30 @@ def plot_weather_heatmap(df: pd.DataFrame, outdir: str) -> str:
     return output_path
 
 
+# ==========================================================
+# Visualization 2
+# Weather Scatter Plot
+#
+# Mục đích:
+# - Phân tích mối quan hệ giữa:
+#   + Nhiệt độ
+#   + Độ ẩm
+#   + Lượng mưa
+#   + Thành phố
+#
+# Các chiều dữ liệu:
+# - X = Humidity
+# - Y = Temperature
+# - Size = Precipitation
+# - Color = City
+#
+# Kỹ thuật:
+# - Scatter Plot đa biến
+# ==========================================================
 def plot_weather_scatter(df: pd.DataFrame, outdir: str) -> str:
 
-    df = df.copy()
-
+    # Chuyển lượng mưa sang kiểu số
+    # Các giá trị lỗi được thay bằng 0
     df["precip"] = pd.to_numeric(
         df["precip"],
         errors="coerce"
@@ -95,6 +140,7 @@ def plot_weather_scatter(df: pd.DataFrame, outdir: str) -> str:
 
     plt.figure(figsize=(9, 6))
 
+    # Kích thước điểm biểu diễn lượng mưa
     size_range = (20, 300)
 
     sns.scatterplot(
@@ -111,13 +157,8 @@ def plot_weather_scatter(df: pd.DataFrame, outdir: str) -> str:
         "Daily weather: temperature vs humidity with precipitation (size)"
     )
 
-    plt.xlabel(
-        "Average relative humidity (%)"
-    )
-
-    plt.ylabel(
-        "Average temperature (°F)"
-    )
+    plt.xlabel("Average relative humidity (%)")
+    plt.ylabel("Average temperature (°F)")
 
     output_path = os.path.join(
         outdir,
@@ -125,25 +166,39 @@ def plot_weather_scatter(df: pd.DataFrame, outdir: str) -> str:
     )
 
     plt.tight_layout()
-
-    plt.savefig(
-        output_path,
-        dpi=300
-    )
-
+    plt.savefig(output_path, dpi=300)
     plt.close()
 
     return output_path
 
 
+# ==========================================================
+# Visualization 3
+# Global Temperature Heatmap
+#
+# Mục đích:
+# - Phân tích biến đổi nhiệt độ toàn cầu
+# - Theo dõi xu hướng nóng lên toàn cầu
+#
+# Các chiều dữ liệu:
+# - Year
+# - Month
+# - Temperature Anomaly
+#
+# Kỹ thuật:
+# - Melt
+# - Pivot
+# - Heatmap
+# ==========================================================
 def plot_global_temp_heatmap(df: pd.DataFrame, outdir: str) -> str:
 
     months = [
-        "Jan", "Feb", "Mar", "Apr",
-        "May", "Jun", "Jul", "Aug",
-        "Sep", "Oct", "Nov", "Dec"
+        "Jan","Feb","Mar","Apr",
+        "May","Jun","Jul","Aug",
+        "Sep","Oct","Nov","Dec"
     ]
 
+    # Chuyển dữ liệu từ dạng Wide sang Long
     long_df = pd.melt(
         df,
         id_vars=["Year"],
@@ -152,15 +207,18 @@ def plot_global_temp_heatmap(df: pd.DataFrame, outdir: str) -> str:
         value_name="Anomaly"
     )
 
+    # Chuyển tên tháng thành số để sắp xếp
     month_map = {
         month: i + 1
         for i, month in enumerate(months)
     }
 
-    long_df["MonthNum"] = long_df[
-        "Month"
-    ].map(month_map)
+    long_df["MonthNum"] = (
+        long_df["Month"]
+        .map(month_map)
+    )
 
+    # Tạo ma trận Year x Month
     heatmap_data = long_df.pivot(
         index="Year",
         columns="MonthNum",
@@ -201,21 +259,32 @@ def plot_global_temp_heatmap(df: pd.DataFrame, outdir: str) -> str:
     )
 
     plt.tight_layout()
-
-    plt.savefig(
-        output_path,
-        dpi=300
-    )
-
+    plt.savefig(output_path, dpi=300)
     plt.close()
 
     return output_path
 
 
+# ==========================================================
+# Visualization 4
+# Minnesota Precipitation Line Chart
+#
+# Mục đích:
+# - So sánh lượng mưa giữa các địa điểm
+# - Quan sát sự thay đổi lượng mưa theo thời gian
+#
+# Các chiều dữ liệu:
+# - Time
+# - Site
+# - Precipitation
+#
+# Kỹ thuật:
+# - Time Series
+# - Multi-line Chart
+# ==========================================================
 def plot_minnesota_precip_line(df: pd.DataFrame, outdir: str) -> str:
 
-    df = df.copy()
-
+    # Tạo cột thời gian từ năm và tháng
     df["date"] = pd.to_datetime(
         {
             "year": df["year"],
@@ -262,6 +331,7 @@ def plot_minnesota_precip_line(df: pd.DataFrame, outdir: str) -> str:
     plt.close()
 
     return output_path
+
 
 def main() -> List[str]:
     """Run all visualizations and return a list of generated file paths."""
